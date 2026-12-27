@@ -1,0 +1,28 @@
+# Secrets and local settings
+appsettings.Development.json
+secrets.h
+.env
+*.pfx
+*.jks
+*.keystore
+key.properties
+
+# Database backups and exports
+*.bak
+db-backup/
+
+# .NET
+bin/
+obj/
+.vs/
+*.user
+
+# Generated reference PDFs
+VoltHub_*.pdf
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
