@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VoltHubAPI</RootNamespace>
+
+    <!-- Swagger reads this XML file to describe the endpoints. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- 1591 = "missing XML comment": we document what is worth documenting, not every member. -->
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>da6f96b8-c4ca-4a35-8bcb-d932dbf0f366</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VoltHub.Application\VoltHub.Application.csproj" />
+    <ProjectReference Include="..\VoltHub.Infrastructure\VoltHub.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
