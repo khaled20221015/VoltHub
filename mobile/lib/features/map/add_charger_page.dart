@@ -7,7 +7,9 @@ import '../../core/charger.dart';
 import '../../core/formats.dart';
 import '../../core/location_service.dart';
 import '../../core/map_config.dart';
+import '../../navigation/app_navigator.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/step_transition.dart';
 import '../auth/widgets/auth_text_field.dart';
 import '../auth/widgets/primary_button.dart';
 import '../auth/widgets/status_banner.dart';
@@ -180,15 +182,7 @@ class _AddChargerPageState extends State<AddChargerPage> {
     });
 
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(
-       content: Text(
-       'Your request to add ${_name.text.trim()} has been sent to the admin for approval. The station will appear on the map once approved.',
-          ),
-        ),
-      );
-
-      Navigator.of(context).pop(true);
+      AppNavigator.afterAddingStation(context, _name.text.trim());
     }
   }
 
@@ -196,7 +190,7 @@ class _AddChargerPageState extends State<AddChargerPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(switch (_step) {
@@ -214,15 +208,31 @@ class _AddChargerPageState extends State<AddChargerPage> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
       ),
-      body: switch (_step) {
-        _Step.kind => _buildKind(context),
-        _Step.place => _buildPlace(context),
-        _Step.details => _buildDetails(context),
+      body: StepTransition(
+        step: _step.index,
+        child: switch (_step) {
+          _Step.kind => _buildKind(context),
+          _Step.place => _buildPlace(context),
+          _Step.details => _buildDetails(context),
+        },
+      ),
+    );
+
+    // The phone's own back button does what the arrow does: one step back,
+    // and it leaves the page only from the first step.
+    return PopScope(
+      canPop: _step == _Step.kind,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
       },
+      child: page,
     );
   }
 
   void _back() {
+    // The request is on its way to the API: stay until it answers.
+    if (_busy) return;
+
     switch (_step) {
       case _Step.kind:
         Navigator.of(context).pop();

@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api_client.dart';
-import '../admin/admin_home_page.dart';
-import '../ev_driver/ev_driver_home_page.dart';
-import '../profile/profile_page.dart';
-import '../station_owner/station_owner_home_page.dart';
+import '../../navigation/app_navigator.dart';
 import '../../theme/app_colors.dart';
 import 'forgot_password_page.dart';
 import 'sign_up_page.dart';
@@ -93,27 +90,10 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     if (error == null) {
-      if (widget.returnWhenSignedIn) {
-        Navigator.of(context).pop();
-        return;
-      }
-
-      // Each role has its own home screen. An account with none of the three
-      // roles lands on My profile, which works for anyone signed in.
-      final roles = ApiClient.instance.session?.user.roles ?? const <String>[];
-
-      final Widget home = roles.contains('Admin')
-          ? const AdminHomePage()
-          : roles.contains('Station Owner')
-              ? const StationOwnerHomePage()
-              : roles.contains('EV Driver')
-                  ? const EvDriverHomePage()
-                  : const ProfilePage();
-
-      // Replace, not push: back from a role home belongs on the map, not on a
-      // sign in form that has already been used.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => home),
+      AppNavigator.afterSignIn(
+        context,
+        roles: ApiClient.instance.session?.user.roles ?? const <String>[],
+        returnToPage: widget.returnWhenSignedIn,
       );
     }
   }
@@ -130,16 +110,33 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void _openForgotPassword() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ForgotPasswordPage()),
+  /// Comes back with the email when the password was changed.
+  Future<void> _openForgotPassword() async {
+    final email = await Navigator.of(context).push(
+      AppNavigator.authPage<String>(const ForgotPasswordPage()),
     );
+
+    if (mounted && email != null) _fillIn(email);
   }
 
-  void _openSignUp() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SignUpPage()),
+  /// A new account is signed in by the sign up page itself. It comes back here
+  /// with the user name only when the account was made but signing in failed.
+  Future<void> _openSignUp() async {
+    final userName = await Navigator.of(context).push(
+      AppNavigator.authPage<String>(
+        SignUpPage(returnWhenSignedIn: widget.returnWhenSignedIn),
+      ),
     );
+
+    if (mounted && userName != null) _fillIn(userName);
+  }
+
+  /// Only the password is left to type.
+  void _fillIn(String identifier) {
+    setState(() => _formError = null);
+    _identifier.text = identifier;
+    _password.clear();
+    _passwordFocus.requestFocus();
   }
 
   // ---------------------------------------------------------------------------

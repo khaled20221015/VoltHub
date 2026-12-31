@@ -47,6 +47,7 @@ class WalletPage extends StatefulWidget {
     this.title = 'My balance',
     this.caption = 'Available to spend',
     this.canTopUp = true,
+    this.returnAfterTopUp = false,
   });
 
   /// The line at the top: "My balance", "Earnings", "Platform wallet".
@@ -58,6 +59,10 @@ class WalletPage extends StatefulWidget {
   /// True for drivers, who add money with a card. False for the Station
   /// Owner and the Admin, who only receive.
   final bool canTopUp;
+
+  /// True when the booking summary sent the driver here for more money: once it
+  /// is added the page closes, and the summary is there with the new balance.
+  final bool returnAfterTopUp;
 
   @override
   State<WalletPage> createState() => _WalletPageState();
@@ -167,7 +172,9 @@ class _WalletPageState extends State<WalletPage> {
 
           // 2. Drivers: the card form.
           if (widget.canTopUp) ...[
-            const TopUpForm(),
+            TopUpForm(
+              onToppedUp: widget.returnAfterTopUp ? () => Navigator.of(context).pop() : null,
+            ),
             const SizedBox(height: 30),
           ],
 

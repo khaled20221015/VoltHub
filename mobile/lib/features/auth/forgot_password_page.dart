@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/api_client.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/step_transition.dart';
 import 'widgets/auth_header.dart';
 import 'widgets/auth_sheet.dart';
 import 'widgets/forgot_email_step.dart';
@@ -275,7 +276,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           onSubmit: _resetPassword,
         ),
       _Step.done => ResetDoneStep(
-          onBackToSignIn: () => Navigator.of(context).maybePop(),
+          // Sign in opens with the email already in it.
+          onBackToSignIn: () => Navigator.of(context).pop(_emailText),
         ),
     };
   }
@@ -285,7 +287,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final c = context.colors;
     final (title, subtitle) = _headerText;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final page = AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
@@ -313,7 +315,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     AuthSheet(
                       minHeight:
                           math.max(0.0, constraints.maxHeight - headerHeight),
-                      child: _buildStep(),
+                      child: StepTransition(step: _step.index, child: _buildStep()),
                     ),
                   ],
                 ),
@@ -322,6 +324,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           },
         ),
       ),
+    );
+
+    // Back in the middle goes to the email step, not out of the page. "Back to
+    // sign in" is the way out from any step.
+    return PopScope(
+      canPop: _step == _Step.email || _step == _Step.done,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) _changeEmail();
+      },
+      child: page,
     );
   }
 }

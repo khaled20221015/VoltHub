@@ -5,10 +5,10 @@ import '../../core/booking.dart';
 import '../../core/charger.dart';
 import '../../core/formats.dart';
 import '../../core/wallet_store.dart';
+import '../../navigation/app_navigator.dart';
 import '../../theme/app_colors.dart';
 import '../auth/login_page.dart';
 import '../auth/widgets/status_banner.dart';
-import '../booking/my_bookings_page.dart';
 import '../rating/ratings_panel.dart';
 import 'station_formats.dart';
 import 'widgets/bay_card.dart';
@@ -39,9 +39,9 @@ import 'widgets/station_info_card.dart';
 //   3. how long     15 min up to 4 h
 //   4. the start    only a time where the whole booking fits
 //
-// then reads the summary, confirms, and gets a "Booking confirmed" message.
-// At a station with a keypad (a bay wired to the ESP32 board) that message is
-// a sheet with the 6 digit code to type at the station.
+// then reads the summary, confirms, and the app goes on to My bookings with the
+// new booking at the top. At a station with a keypad (a bay wired to the ESP32
+// board) a sheet with the 6 digit code to type at the station comes first.
 //
 // How the pieces fit:
 //
@@ -123,7 +123,7 @@ class _StationDetailsPageState extends State<StationDetailsPage> {
   // ---------------------------------------------------------------------------
 
   /// Asks the API about the day picked. Runs when the page opens, when the
-  /// day changes, on pull down, and after booking so the new booking shows.
+  /// day changes, on pull down, and after a booking was refused.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -236,7 +236,7 @@ class _StationDetailsPageState extends State<StationDetailsPage> {
 
   Future<void> _signIn() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const LoginPage(returnWhenSignedIn: true)),
+      AppNavigator.authPage<void>(const LoginPage(returnWhenSignedIn: true)),
     );
 
     if (!mounted) return;
@@ -269,15 +269,6 @@ class _StationDetailsPageState extends State<StationDetailsPage> {
   }
 
   Future<void> _book(ChargerAvailability day, BayAvailability bay, int start, int minutes) async {
-    // Taken now: the message's button may be tapped after this page is closed.
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    // The message is dark on a light screen and light on a dark one, so its
-    // tick takes the green from the other palette to stand out.
-    final tickColour = Theme.of(context).brightness == Brightness.dark
-        ? AppColors.light.success
-        : AppColors.dark.success;
-
     setState(() {
       _booking = true;
       _error = null;
@@ -304,43 +295,14 @@ class _StationDetailsPageState extends State<StationDetailsPage> {
       });
 
       // A bay with a keypad: the driver needs the code at the station, so it
-      // gets a sheet that stays until they close it. The day is drawn again
-      // behind it.
+      // gets a sheet that stays until they close it.
       if (booking.hasAccessCode) {
-        final reload = _load();
         await BookingCodeSheet.show(context, booking: booking);
-        await reload;
-        return;
+        if (!mounted) return;
       }
 
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 6),
-            content: Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: tickColour, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Booking confirmed: ${bay.label}, ${fullDate(day.date)}, '
-                    '${minutesToClock24(start)} – ${minutesToClock24(start + minutes)}',
-                  ),
-                ),
-              ],
-            ),
-            action: SnackBarAction(
-              label: 'My bookings',
-              onPressed: () => navigator.push(
-                MaterialPageRoute<void>(builder: (_) => const MyBookingsPage()),
-              ),
-            ),
-          ),
-        );
-
-      // Draw the day again: the time just booked drops out of the start times.
-      await _load();
+      // The booking is done, so this page is too: on to My bookings.
+      AppNavigator.afterBooking(context, booking);
     } on ApiException catch (e) {
       // Another driver may have taken that time a moment ago. Draw the day as
       // it is now, then say what went wrong.

@@ -4,13 +4,11 @@ import '../../../core/booking.dart';
 import '../../../core/formats.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/keypad_code_box.dart';
-import '../../booking/my_bookings_page.dart';
 import '../station_formats.dart';
 
 // Right after booking a bay that has a keypad: the booking is confirmed, and
-// this is the code to type at the station. It takes the place of the usual
-// "Booking confirmed" SnackBar, because a code that is gone after six seconds
-// is no use to anyone.
+// this is the code to type at the station. Closing it, with the button or by
+// pulling it down, goes on to My bookings.
 //
 //   ✓ Booking confirmed
 //   Arduino Demo · Bay 1
@@ -21,7 +19,7 @@ import '../station_formats.dart';
 //   Type it on the station keypad, then press #.
 //   It switches on Bay 1 only, from 16:00 to 17:00.
 //
-//   [ My bookings ]  [ Done ]
+//   [ Go to my bookings ]
 //
 // The same code stays on the booking in My bookings until the booking ends.
 //
@@ -104,45 +102,18 @@ class BookingCodeSheet extends StatelessWidget {
             ),
             const SizedBox(height: 18),
 
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 50,
-                    child: OutlinedButton(
-                      onPressed: () {
-                        final navigator = Navigator.of(context);
-                        navigator.pop();
-                        navigator.push(
-                          MaterialPageRoute<void>(builder: (_) => const MyBookingsPage()),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: c.ink,
-                        side: BorderSide(color: c.outlineStrong),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('My bookings'),
-                    ),
-                  ),
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.primary,
+                  foregroundColor: c.onPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 50,
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.primary,
-                        foregroundColor: c.onPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                      child: const Text('Done'),
-                    ),
-                  ),
-                ),
-              ],
+                child: const Text('Go to my bookings'),
+              ),
             ),
           ],
         ),

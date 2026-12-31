@@ -7,13 +7,11 @@ import '../../core/api_client.dart';
 import '../../core/charger.dart';
 import '../../core/location_service.dart';
 import '../../core/map_config.dart';
+import '../../navigation/app_navigator.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/volt_mark.dart';
 import '../auth/login_page.dart';
-import '../admin/admin_home_page.dart';
-import '../ev_driver/ev_driver_home_page.dart';
 import '../station/station_details_page.dart';
-import '../station_owner/station_owner_home_page.dart';
 import 'add_charger_page.dart';
 import 'widgets/charger_pin.dart';
 import 'widgets/charger_row.dart';
@@ -25,7 +23,7 @@ class MapPage extends StatefulWidget {
   State<MapPage> createState() => _MapPageState();
 }
 
-class _MapPageState extends State<MapPage> {
+class _MapPageState extends State<MapPage> with RouteAware {
   final _api = ApiClient.instance;
   final _map = MapController();
 
@@ -41,6 +39,23 @@ class _MapPageState extends State<MapPage> {
     super.initState();
     _finedMe();
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    AppNavigator.routeObserver.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  @override
+  void dispose() {
+    AppNavigator.routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  /// The map is on screen again. Someone may have signed in or out meanwhile,
+  /// and the account and Add buttons depend on it.
+  @override
+  void didPopNext() => setState(() {});
 
   Future<void> _finedMe() async {
     setState(() {
@@ -88,32 +103,30 @@ class _MapPageState extends State<MapPage> {
   bool get _isStationOwner => _api.session?.user.roles.contains('Station Owner') ?? false;
 
   Future<void> _account() async {
-    final roles = _api.session?.user.roles ?? const <String>[];
-
-    final Widget destination = !_api.isSignedIn
-        ? const LoginPage()
-        : roles.contains('Admin')
-            ? const AdminHomePage()
-            : roles.contains('Station Owner')
-                ? const StationOwnerHomePage()
-                : roles.contains('EV Driver')
-                    ? const EvDriverHomePage()
-                    : const LoginPage();
+    // Opened from the home page: go back to it instead of opening a second one.
+    if (_api.isSignedIn && _canGoBack) {
+      AppNavigator.backToHome(context);
+      return;
+    }
 
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => destination),
+      _api.isSignedIn
+          ? AppNavigator.homePage(_api.session!.user.roles)
+          : AppNavigator.authPage<void>(const LoginPage()),
     );
 
-  
     if (mounted) _finedMe();
   }
 
-  Future<void> _addCharger() async {
-    final added = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const AddChargerPage()),
-    );
+  /// False for the map the app starts on, true for one opened from a home page.
+  bool get _canGoBack => !(ModalRoute.of(context)?.isFirst ?? true);
 
-    if (added == true && mounted) _finedMe();
+  // The new place shows on the map once the admin approves it, so there is
+  // nothing to reload here: the page goes on to My station status by itself.
+  void _addCharger() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AddChargerPage()),
+    );
   }
 
   Future<void> _openCharger(Charger charger) async {
@@ -220,6 +233,14 @@ class _MapPageState extends State<MapPage> {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
             child: Row(
               children: [
+                if (_canGoBack) ...[
+                  _RoundButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 const _VoltHubBadge(),
                 const Spacer(),
                 _RoundButton(

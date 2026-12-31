@@ -65,6 +65,8 @@ lib/
 │  ├─ location_service.dart       موقع الجهاز (geolocator)
 │  ├─ google_maps.dart            رابط الاتجاهات وفتح Google Maps (url_launcher)
 │  └─ map_config.dart             مركز الخريطة الافتراضي (وسط عمّان) + التقريب
+├─ navigation/
+│  └─ app_navigator.dart          وين يروح التطبيق بعد كل أكشن (AppNavigator) — شوف القسم 10
 ├─ theme/
 │  ├─ app_colors.dart             AppColors + context.colors
 │  └─ app_theme.dart              ThemeData فاتح/داكن + أحجام الخطوط
@@ -73,6 +75,7 @@ lib/
 │  ├─ section_title.dart          العناوين الرمادية الصغيرة فوق كل قسم
 │  ├─ detail_line.dart           سطر: اسم يسار ورقم يمين (فواتير ومبالغ)
 │  ├─ keypad_code_box.dart        رمز الـ Keypad من 6 أرقام، مربع لكل رقم
+│  ├─ step_transition.dart        حركة الانتقال بين خطوات الصفحة الواحدة
 │  └─ volt_mark.dart              شعار VoltHub مرسوم
 └─ features/
    ├─ auth/                       تسجيل دخول، إنشاء حساب، نسيت كلمة السر
@@ -118,7 +121,8 @@ lib/
 ### main.dart
 ```dart
 void main() => runApp(const VoltHubApp());
-// MaterialApp: theme: AppTheme.light, darkTheme: AppTheme.dark, themeMode: ThemeMode.system, home: MapPage()
+// MaterialApp: theme: AppTheme.light, darkTheme: AppTheme.dark, themeMode: ThemeMode.system,
+// navigatorObservers: [AppNavigator.routeObserver], home: MapPage()
 ```
 حسابات التجربة تنعمل من الـ API أول تشغيل، وكلمات السر تنحط في `appsettings.Development.json` (`Seed:AdminPassword` و `Seed:DemoDriverPassword`).
 
@@ -1009,6 +1013,13 @@ SectionTitle('AVAILABLE BAYS', note: '2 of 3')   // note اختيارية، تط
 ```
 انتقلت من `features/station/widgets/` إلى `lib/widgets/` لما صارت صفحة My spending تستخدمها.
 
+#### `StepTransition` — الحركة بين خطوات صفحة واحدة
+```dart
+StepTransition(step: _step.index, child: _buildStep())
+```
+لما يتغير رقم الخطوة، الخطوة الجديدة تظهر بالتدريج وتنزلق شوي: من اليمين لو تقدمت، ومن اليسار لو رجعت.
+تستخدمها: `ForgotPasswordPage` و `AddChargerPage`.
+
 #### `BatteryFullDialog` — خبر امتلاء البطارية (`features/charging/widgets/`)
 ```dart
 BatteryFullDialog.show(context, session)   // زر Done بس: خبر لا سؤال
@@ -1098,7 +1109,7 @@ final minutes = await QuarterHourPicker.show(context, title: 'Opens at', initial
 | `StartTimePicker` | `day: ChargerAvailability`, `bay`, `minutes`, `when`, `selected: int?`, `onPick` | أوقات البداية |
 | `BookingBar` | `title`, `detail`, `busy`, `onReview?` | الشريط السفلي |
 | `BookingSummarySheet` | `station`, `bay`, `date`, `start`, `minutes`, `quote`, `currency` | ملخص + تأكيد |
-| `BookingCodeSheet` | `booking: Booking` (فيه `accessCode`) | بعد الحجز في محطة فيها Keypad: Booking confirmed + الرمز + متى يشتغل + زرّين My bookings و Done. تبقى لين السائق يسكرها |
+| `BookingCodeSheet` | `booking: Booking` (فيه `accessCode`) | بعد الحجز في محطة فيها Keypad: Booking confirmed + الرمز + متى يشتغل + زر **Go to my bookings**. تبقى لين السائق يسكرها، وبعدها تفتح My bookings |
 
 ```dart
 final ok = await BookingSummarySheet.show(context,
@@ -1108,6 +1119,7 @@ if (ok == true) { /* احجز */ }
 
 // بعد createBooking:
 if (booking.hasAccessCode) await BookingCodeSheet.show(context, booking: booking);
+AppNavigator.afterBooking(context, booking);   // يفتح My bookings
 ```
 
 ### 8.5 المحفظة (`features/wallet/widgets/`)
@@ -1115,7 +1127,7 @@ if (booking.hasAccessCode) await BookingCodeSheet.show(context, booking: booking
 | الويدجت | الـ Constructor | الوصف |
 |---|---|---|
 | `BalanceHeader` | `title`, `caption`, `balanceQirsh: ValueListenable<int?>` | الرصيد الكبير |
-| `TopUpForm` | `()` | فورم الشحن كامل (يستخدم WalletStore) |
+| `TopUpForm` | `onToppedUp?: VoidCallback` | فورم الشحن كامل (يستخدم WalletStore). `onToppedUp` ينادى بعد نجاح الشحن |
 | `CardPreview` | `number`, `name`, `expiry` | رسمة البطاقة |
 | `QuickAmountChip` | `amount: int`, `selected`, `onTap?` | زر 3 / 5 / 10 |
 | `HistoryRow` | `entry: WalletTransaction` | سطر في السجل |
@@ -1142,7 +1154,7 @@ AuthTextField(label: 'Price', hint: '0.85', icon: Icons.payments_outlined,
 
 | الويدجت | الملف | الـ Constructor |
 |---|---|---|
-| `BookingCard` | `booking/my_bookings_page.dart` | `booking: Booking`, `busy = false`, `onCancel?` (null = بدون زر إلغاء), `onOpenCharging?`, `onRate?` (null = بدون زر تقييم). لو `booking.hasAccessCode` يعرض `KeypadCodeBox` فوق المبالغ. لو `booking.myRating` موجود يعرض `MyRatingLine` بدل زر **Rate this station** |
+| `BookingCard` | `booking/my_bookings_page.dart` | `booking: Booking`, `busy = false`, `isNew = false` (إطار أخضر وكلمة New للحجز اللي توّه انحجز), `onCancel?` (null = بدون زر إلغاء), `onOpenCharging?`, `onRate?` (null = بدون زر تقييم). لو `booking.hasAccessCode` يعرض `KeypadCodeBox` فوق المبالغ. لو `booking.myRating` موجود يعرض `MyRatingLine` بدل زر **Rate this station** |
 | `HomeMenuPage` | `home/home_menu_page.dart` | `items: List<HomeMenuItem>`, `sectionLabel = 'Manage'` — صفحة كاملة بهيدر وزر خروج |
 | `HomeMenuItem` | نفس الملف (كلاس بيانات، مو ويدجت) | `icon`, `title`, `subtitle`, `onTap` |
 
@@ -1177,25 +1189,25 @@ AuthTextField(label: 'Price', hint: '0.85', icon: Icons.payments_outlined,
 
 | # | الصفحة | الملف | أسطر | ويدجتاتها | لمن |
 |---|---|---|---|---|---|
-| 1 | `MapPage` | `features/map/map_page.dart` | 550 | `map/widgets/` | الجميع |
-| 2 | `StationDetailsPage` | `features/station/station_details_page.dart` | 557 | `station/widgets/` (١١ ملف) + `RatingsPanel` | الجميع |
-| 3 | `AddChargerPage` | `features/map/add_charger_page.dart` | 627 | `map/widgets/` (٥ ملفات) | Station Owner |
-| 4 | `LoginPage` | `features/auth/login_page.dart` | 363 | `auth/widgets/` | الجميع |
-| 5 | `SignUpPage` | `features/auth/sign_up_page.dart` | 627 | `auth/widgets/` | الجميع |
-| 6 | `ForgotPasswordPage` | `features/auth/forgot_password_page.dart` | 327 | `auth/widgets/` (٤ خطوات) | الجميع |
-| 7 | `HomeMenuPage` | `features/home/home_menu_page.dart` | 308 | — | قالب للأدوار الثلاثة |
+| 1 | `MapPage` | `features/map/map_page.dart` | 563 | `map/widgets/` | الجميع |
+| 2 | `StationDetailsPage` | `features/station/station_details_page.dart` | 520 | `station/widgets/` (١١ ملف) + `RatingsPanel` | الجميع |
+| 3 | `AddChargerPage` | `features/map/add_charger_page.dart` | 633 | `map/widgets/` (٥ ملفات) | Station Owner |
+| 4 | `LoginPage` | `features/auth/login_page.dart` | 360 | `auth/widgets/` | الجميع |
+| 5 | `SignUpPage` | `features/auth/sign_up_page.dart` | 657 | `auth/widgets/` | الجميع |
+| 6 | `ForgotPasswordPage` | `features/auth/forgot_password_page.dart` | 339 | `auth/widgets/` (٤ خطوات) | الجميع |
+| 7 | `HomeMenuPage` | `features/home/home_menu_page.dart` | 304 | — | قالب للأدوار الثلاثة |
 | 8 | `EvDriverHomePage` | `features/ev_driver/ev_driver_home_page.dart` | 61 | — | EV Driver |
 | 9 | `StationOwnerHomePage` | `features/station_owner/station_owner_home_page.dart` | 108 | — | Station Owner |
 | 10 | `AdminHomePage` | `features/admin/admin_home_page.dart` | 95 | — | Admin |
 | 11 | `ProfilePage` | `features/profile/profile_page.dart` | 97 | `profile/widgets/` + `RatingsPanel` (للسائق) | الجميع |
-| 12 | `MyBookingsPage` | `features/booking/my_bookings_page.dart` | 251 | `booking/widgets/` + `RatingSheet` | EV Driver |
-| 13 | `ChargingDetailsPage` | `features/charging/charging_details_page.dart` | 447 | `charging/widgets/` (٧ ملفات) + `RatingSheet` | EV Driver |
+| 12 | `MyBookingsPage` | `features/booking/my_bookings_page.dart` | 305 | `booking/widgets/` + `RatingSheet` | EV Driver |
+| 13 | `ChargingDetailsPage` | `features/charging/charging_details_page.dart` | 460 | `charging/widgets/` (٧ ملفات) + `RatingSheet` | EV Driver |
 | 14 | `SpendingPage` | `features/ev_driver/spending/spending_page.dart` | 200 | `spending/widgets/` (٤ ملفات) | EV Driver |
-| 15 | `MyStationStatusPage` | `features/station_owner/status/my_station_status_page.dart` | 162 | `status/widgets/` | Station Owner |
+| 15 | `MyStationStatusPage` | `features/station_owner/status/my_station_status_page.dart` | 184 | `status/widgets/` | Station Owner |
 | 16 | `DashboardPage` | `features/station_owner/dashboard/dashboard_page.dart` | 229 | `dashboard/widgets/` | Station Owner |
 | 17 | `RateDriversPage` | `features/station_owner/sessions/rate_drivers_page.dart` | 195 | `sessions/widgets/` + `RatingSheet` | Station Owner |
 | 18 | `StationRequestsPage` | `features/admin/station_requests_page.dart` | 223 | `admin/widgets/` | Admin |
-| 19 | `WalletPage` | `features/wallet/wallet_page.dart` | 220 | `wallet/widgets/` (٦ ملفات) | الجميع (بثلاث صيغ) |
+| 19 | `WalletPage` | `features/wallet/wallet_page.dart` | 227 | `wallet/widgets/` (٦ ملفات) | الجميع (بثلاث صيغ) |
 
 ---
 
@@ -1209,7 +1221,9 @@ const MapPage({super.key})
 |---|---|
 | **من يفتحها** | `main.dart` (نقطة البداية)، وزر "Search for station" في الصفحة الرئيسية |
 | **تنادي** | `chargers(latitude, longitude, radiusKm)` · `LocationService.instance.current` |
-| **تفتح** | `StationDetailsPage` (ضغط دبوس أو صف) · `AddChargerPage` (زر + لصاحب المحطة) · `LoginPage` (زر الحساب) |
+| **تفتح** | `StationDetailsPage` (ضغط دبوس أو صف) · `AddChargerPage` (زر + لصاحب المحطة) · زر الحساب: `LoginPage` أو الصفحة الرئيسية للدور |
+| **زر الرجوع** | يظهر لو انفتحت من الصفحة الرئيسية (`_canGoBack`). وزر الحساب وقتها يرجع لنفس الرئيسية بدل ما يفتح وحدة ثانية |
+| **`didPopNext`** | لما ترجع الخريطة للشاشة ترسم نفسها من جديد، عشان زر الحساب وزر Add يتبعون تسجيل الدخول والخروج |
 | **ويدجتاتها** | `map/widgets/charger_pin.dart` · `map/widgets/charger_row.dart` · `lib/widgets/volt_mark.dart` |
 | **كلاسات داخلية** | `_MeDot` (نقطة موقعك) · `_VoltHubBadge` (الشعار فوق الخريطة) · `_RoundButton` · `_LocationNote` · `_Empty` |
 
@@ -1221,20 +1235,21 @@ const StationDetailsPage({super.key, required Charger charger})
 |---|---|
 | **من يفتحها** | `MapPage` |
 | **تنادي** | `availability(chargerId, date)` · `createBooking(bayId, start, end)` · `stationRatings(chargerId)` (عن طريق `RatingsPanel`، للكل حتى بدون دخول) |
-| **تفتح** | `LoginPage(returnWhenSignedIn: true)` · `MyBookingsPage` (من الـ SnackBar) |
+| **تفتح** | `LoginPage(returnWhenSignedIn: true)` · `MyBookingsPage(justBooked:)` تلقائياً بعد الحجز (`AppNavigator.afterBooking`) |
 | **ويدجتاتها** | `station_info_card` · `directions_button` (داخل بطاقة المعلومات، يفتح Google Maps للمحطة أو البيت) · `rating/ratings_panel` ("Driver ratings" تحت معلومات المحطة) · `sign_in_card` · `drivers_only_card` · `day_picker` · `bay_card` · `duration_picker` · `start_time_picker` · `pick_chip` · `booking_bar` · `booking_summary_sheet` · `booking_code_sheet` · `lib/widgets/section_title.dart` |
 | **كلاسات داخلية** | `_Note` |
 | **التفاصيل** | 📖 `features/station/README.md` — قواعد الحجز الاثنتا عشرة ومن أين تأتي البيانات |
 
 #### 3. `AddChargerPage` — `features/map/add_charger_page.dart`
 ```dart
-const AddChargerPage({super.key})   // ترجع true بـ pop لو انضافت محطة
+const AddChargerPage({super.key})
 ```
 | | |
 |---|---|
 | **من يفتحها** | زر + في `MapPage`، و"Add station" في صفحة صاحب المحطة |
 | **تنادي** | `addCharger(name, address, type, lat, lng, bays, opensAt, closesAt)` |
-| **ثلاث خطوات** | نوع المكان ← تحديد الموقع على الخريطة ← التفاصيل والمنصات |
+| **ثلاث خطوات** | نوع المكان ← تحديد الموقع على الخريطة ← التفاصيل والمنصات. زر الرجوع في الجوال يرجع خطوة وحدة (`PopScope`) |
+| **بعد الإرسال** | تفتح `MyStationStatusPage(justAdded:)` (`AppNavigator.afterAddingStation`) |
 | **ويدجتاتها** | `map/widgets/kind_card` (نوع المكان) · `time_tile` (ساعات العمل) · `bay_card` (منصة واحدة) · `bay_draft` (بيانات المنصة قبل الإرسال) · `quarter_hour_picker` · `auth/widgets/auth_text_field` · `primary_button` · `status_banner` |
 
 > ⚠️ **في `BayCard` اثنتان بنفس الاسم**، كل وحدة في مجلد غير:
@@ -1263,12 +1278,14 @@ const LoginPage({super.key, bool returnWhenSignedIn = false})
 
 #### 5. `SignUpPage` — `features/auth/sign_up_page.dart`
 ```dart
-const SignUpPage({super.key})
+const SignUpPage({super.key, bool returnWhenSignedIn = false})
 ```
+بعد إنشاء الحساب تسجّل الدخول بنفسها وتفتح الصفحة الرئيسية، أو ترجع للمحطة لو كان السائق في نص الحجز. لو الحساب انعمل والدخول فشل، ترجع لـ `LoginPage` واسم المستخدم مكتوب.
+
 | | |
 |---|---|
 | **من يفتحها** | `LoginPage` |
-| **تنادي** | `register(fullName, userName, email, phoneNumber, password, role)` |
+| **تنادي** | `register(fullName, userName, email, phoneNumber, password, role)` ثم `login(...)` |
 | **ويدجتاتها** | `auth_header` · `auth_sheet` · `auth_text_field` · `password_strength` · `primary_button` · `status_banner` |
 | **كلاسات داخلية** | `_RoleChoice` (enum بـ `label`/`icon`/`blurb`) · `_RoleCard` · `_RadioDot` · `_TermsCheckbox` |
 
@@ -1278,7 +1295,8 @@ const ForgotPasswordPage({super.key})
 ```
 | | |
 |---|---|
-| **من يفتحها** | `LoginPage` ("Forgot password?") |
+| **من يفتحها** | `LoginPage` ("Forgot password?") — وترجع لها بالإيميل، فينكتب في خانة الدخول |
+| **زر الرجوع** | في نص الخطوات يرجع لخطوة الإيميل، و"Back to sign in" يطلع من الصفحة |
 | **تنادي** | `forgotPassword(email)` ← `verifyResetCode(email, code)` ← `resetPassword(...)` |
 | **ويدجتاتها** | `auth_header` · `auth_sheet` · `forgot_email_step` · `reset_code_step` · `new_password_step` · `reset_done_step` |
 
@@ -1370,13 +1388,15 @@ const ProfilePage({super.key})
 
 #### 12. `MyBookingsPage` — `features/booking/my_bookings_page.dart`
 ```dart
-const MyBookingsPage({super.key})
+const MyBookingsPage({super.key, Booking? justBooked})
 ```
+`justBooked` هو الحجز اللي توّه انحجز: يطلع أول واحد بإطار أخضر، وفوقه رسالة "Booking confirmed".
+
 | | |
 |---|---|
-| **من يفتحها** | "My bookings" في الصفحة الرئيسية، وزر My bookings في `BookingCodeSheet` |
+| **من يفتحها** | "My bookings" في الصفحة الرئيسية، وتلقائياً بعد تأكيد الحجز |
 | **تنادي** | `myBookings()` · `cancelBooking(id)` · `rateStation(...)` (من `RatingSheet`) |
-| **تفتح** | `ChargingDetailsPage(bookingId:)` · `RatingSheet` (زر **Rate this station** لو `booking.canRate`) |
+| **تفتح** | `ChargingDetailsPage(bookingId:)` · `RatingSheet` (زر **Rate this station** لو `booking.canRate`) · `MapPage` (زر **Find a station** لو ما فيه حجوزات) |
 | **ويدجتاتها** | `booking/widgets/booking_card.dart` · `auth/widgets/status_banner` · `rating/rating_sheet` |
 | **مؤقت** | `Timer.periodic(5s)` — بس لما يكون فيه حجز شغّال ومربوط بلمبة |
 
@@ -1388,6 +1408,7 @@ const BookingCard({
   super.key,
   required Booking booking,
   bool busy = false,
+  bool isNew = false,
   VoidCallback? onCancel,
   VoidCallback? onOpenCharging,
   VoidCallback? onRate,
@@ -1406,6 +1427,7 @@ const ChargingDetailsPage({super.key, required int bookingId})
 | **تنادي** | `chargingSession(id)` كل ثانيتين · `continueCharging(id)` · `endCharging(id)` · `rateStation(...)` بعد الفاتورة |
 | **ويدجتاتها** | `charging_header` · `state_line` · `battery_gauge` · `meter_tiles` · `disconnected_dialog` · `battery_full_dialog` · `session_receipt` · `lib/widgets/detail_line.dart` · `rating/rating_sheet` · `rating/widgets/rate_button` · `rating/widgets/my_rating_line` |
 | **التقييم** | تحت الفاتورة زر **Rate this station** لو `session.canRate`. الصفحة توقف السؤال بعد ما تخلص الجلسة، فتحفظ التقييم اللي انعطى في `_rated` وتعرضه بدل الزر |
+| **زر الختام** | تحت الفاتورة **Back to my bookings** |
 | **مؤقتان** | `2s` تسأل الـ API · `200ms` تكمل العدّ محلياً عشان الأرقام تمشي ناعم |
 | **بعد الإنهاء** | أي رد من `chargingSession` يوصل بعد ما تنعرض الفاتورة ينهمل، لأنه طالع قبل الإنهاء وقراءته أقدم منها. انكتشف على البورد في 2026-12-20 لما أخذ الإنهاء 10 ثواني، وعليه تست `a late poll does not take the receipt away` |
 | **التفاصيل** | 📖 `features/charging/README.md` |
@@ -1446,8 +1468,10 @@ const SpendingPage({super.key})
 
 #### 15. `MyStationStatusPage` — `features/station_owner/status/my_station_status_page.dart`
 ```dart
-const MyStationStatusPage({super.key})
+const MyStationStatusPage({super.key, String? justAdded})
 ```
+`justAdded` اسم المكان اللي توّه انرسل طلبه: تطلع فوق رسالة إن الطلب وصل للأدمن.
+
 | | |
 |---|---|
 | **تنادي** | `ownerStatus()` — **يحدّث كل دقيقة** بـ `Timer.periodic` |
@@ -1505,6 +1529,7 @@ const WalletPage({
   String title = 'My balance',
   String caption = 'Available to spend',
   bool canTopUp = true,
+  bool returnAfterTopUp = false,   // من ملخص الحجز: تتسكر بعد الشحن وترجع للملخص
 })
 ```
 | | |
@@ -1532,7 +1557,7 @@ const WalletPage({
 ```
 main.dart
 └── MapPage ──────────────────► StationDetailsPage ──► LoginPage (returnWhenSignedIn)
-      │                               └──────────────► MyBookingsPage (من SnackBar)
+      │                               └──────────────► MyBookingsPage (تلقائياً بعد الحجز)
       │                               └──────────────► Google Maps (برا التطبيق، من DirectionsButton)
       ├──────────────────────► AddChargerPage        (صاحب المحطة)
       └──────────────────────► LoginPage ──► SignUpPage
@@ -1565,6 +1590,7 @@ AdminHomePage ──► StationRequestsPage · MapPage · WalletPage(Platform) �
 | `detail_line.dart` | `DetailLine` | ChargingDetailsPage, SessionReceipt, BatteryFullDialog, |
 | `keypad_code_box.dart` | `KeypadCodeBox` | BookingCard (My bookings) and BookingCodeSheet (right after booking) |
 | `section_title.dart` | `SectionTitle` | StationDetailsPage, SpendingPage and RatingsPanel |
+| `step_transition.dart` | `StepTransition` | ForgotPasswordPage and AddChargerPage |
 | `volt_mark.dart` | `VoltMark` | — |
 
 **auth — تنفع لأي فورم** — `lib/features/auth/widgets/`
@@ -1723,8 +1749,8 @@ MapPage (البداية)
 └─ pin / صف ─► StationDetailsPage ─► BookingSummarySheet   (الحجز للـ EV Driver بس)
                    └─ مو مسجل ─► LoginPage(returnWhenSignedIn: true)
                    └─ Admin / Station Owner ─► DriversOnlyCard (بدون حجز)
-                   └─ رصيد ناقص ─► WalletPage
-                   └─ حجز فيه رمز Keypad ─► BookingCodeSheet ─► (MyBookingsPage)
+                   └─ رصيد ناقص ─► WalletPage(returnAfterTopUp: true) ─► يرجع للملخص
+                   └─ تأكيد ─► (BookingCodeSheet لو فيه رمز) ─► MyBookingsPage
 
 My profile (كل الأدوار) ─► ProfilePage
 
@@ -1735,6 +1761,18 @@ StationOwnerHomePage   : My profile, Search for station, Add station, My station
 
 تسجيل الخروج (HomeMenuPage / ProfilePage): ApiClient.logout() ثم popUntil(isFirst)
 ```
+
+### `AppNavigator` (`navigation/app_navigator.dart`) — وين نروح بعد كل أكشن
+
+| الأكشن اللي خلص | الدالة | يفتح | والرجوع بعدها |
+|---|---|---|---|
+| تأكيد حجز | `afterBooking(context, booking)` | `MyBookingsPage(justBooked:)` | الرئيسية، أو الخريطة |
+| إرسال طلب محطة | `afterAddingStation(context, name)` | `MyStationStatusPage(justAdded:)` | الرئيسية، أو الخريطة |
+| تسجيل دخول أو إنشاء حساب | `afterSignIn(context, roles:, returnToPage:)` | رئيسية الدور، أو نفس المحطة لو كان في نص الحجز | الخريطة |
+| زر الحساب في خريطة مفتوحة من الرئيسية | `backToHome(context)` | نفس الرئيسية المفتوحة | الخريطة |
+
+القاعدة: زر الرجوع ما يرجّع أبداً لفورم انرسل. الدوال تستخدم `pushAndRemoveUntil`، فتنشال صفحات الأكشن اللي خلص.
+الصفحة الرئيسية وصفحات الدخول لها أسماء (`homeRoute`، `authRoute`) عشان الدوال تعرفها. الاختبارات في `test/navigation_test.dart`.
 
 ---
 
@@ -1815,10 +1853,10 @@ HomeMenuItem(
 
 ### 11.3 فتح صفحة وتحديث البيانات بعد الرجوع
 ```dart
-final added = await Navigator.of(context).push<bool>(
-  MaterialPageRoute<bool>(builder: (_) => const AddChargerPage()),
+await Navigator.of(context).push(
+  MaterialPageRoute<void>(builder: (_) => ChargingDetailsPage(bookingId: booking.id)),
 );
-if (added == true && mounted) _load();
+if (mounted) _load();
 ```
 
 ### 11.4 دوال ترجع `String?` (بدون try)

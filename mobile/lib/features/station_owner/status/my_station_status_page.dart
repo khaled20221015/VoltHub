@@ -10,7 +10,11 @@ import '../../auth/widgets/status_banner.dart';
 import 'widgets/place_status_card.dart';
 
 class MyStationStatusPage extends StatefulWidget {
-  const MyStationStatusPage({super.key});
+  const MyStationStatusPage({super.key, this.justAdded});
+
+  /// The name of the place whose request was sent a moment ago, or null when
+  /// the page was opened from the home page.
+  final String? justAdded;
 
   @override
   State<MyStationStatusPage> createState() => _MyStationStatusPageState();
@@ -22,9 +26,19 @@ class _MyStationStatusPageState extends State<MyStationStatusPage> {
   String? _error;
   Timer? _refresh;
 
+  /// The "request sent" message, until it is closed.
+  String? _done;
+
   @override
   void initState() {
     super.initState();
+
+    final added = widget.justAdded;
+    if (added != null) {
+      _done = 'Your request to add $added was sent to the admin. '
+          'It will appear on the map once approved.';
+    }
+
     _load();
     _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _load());
   }
@@ -78,6 +92,14 @@ class _MyStationStatusPageState extends State<MyStationStatusPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(20, 18, 20, 28 + MediaQuery.viewPaddingOf(context).bottom),
           children: [
+            if (_done != null) ...[
+              StatusBanner(
+                message: _done!,
+                tone: StatusTone.success,
+                onDismiss: () => setState(() => _done = null),
+              ),
+              const SizedBox(height: 14),
+            ],
             if (_error != null) ...[
               StatusBanner(
                 message: _error!,

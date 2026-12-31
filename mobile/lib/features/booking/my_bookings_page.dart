@@ -9,11 +9,18 @@ import '../../core/wallet_store.dart';
 import '../../theme/app_colors.dart';
 import '../auth/widgets/status_banner.dart';
 import '../charging/charging_details_page.dart';
+import '../map/map_page.dart';
 import '../rating/rating_sheet.dart';
+import '../station/station_formats.dart';
 import 'widgets/booking_card.dart';
 
 class MyBookingsPage extends StatefulWidget {
-  const MyBookingsPage({super.key});
+  const MyBookingsPage({super.key, this.justBooked});
+
+  /// The booking made a moment ago, when the page opens right after booking:
+  /// it comes first, marked as new, under "Booking confirmed". Null when the
+  /// page is opened from the home page.
+  final Booking? justBooked;
 
   @override
   State<MyBookingsPage> createState() => _MyBookingsPageState();
@@ -22,6 +29,7 @@ class MyBookingsPage extends StatefulWidget {
 class _MyBookingsPageState extends State<MyBookingsPage> {
   final _api = ApiClient.instance;
   final _wallet = WalletStore.instance;
+  final _scroll = ScrollController();
 
   List<Booking> _bookings = const [];
   bool _loading = true;
@@ -40,6 +48,15 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   @override
   void initState() {
     super.initState();
+
+    final booked = widget.justBooked;
+    if (booked != null) {
+      // On screen at once; the rest of the list arrives under it.
+      _bookings = [booked];
+      _done = 'Booking confirmed: ${booked.bayLabel}, ${fullDate(booked.start)}, '
+          '${dateTimeToClock(booked.start)} – ${dateTimeToClock(booked.end)}';
+    }
+
     _load();
 
     _refresh = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -52,8 +69,31 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   @override
   void dispose() {
     _refresh?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
+
+  /// The messages are at the top of the list, and the button that caused one
+  /// may be far below it.
+  void _showMessage() {
+    if (!_scroll.hasClients) return;
+
+    _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
+  /// The booking made a moment ago first, the rest in the API's order.
+  List<Booking> _newFirst(List<Booking> bookings) {
+    final id = widget.justBooked?.id;
+
+    return [
+      ...bookings.where((booking) => booking.id == id),
+      ...bookings.where((booking) => booking.id != id),
+    ];
+  }
+
+  void _findStation() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MapPage()),
+      );
 
   /// Asks the API for the bookings. Runs when the page opens, on pull down,
   /// and after a cancel.
@@ -73,7 +113,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       if (!mounted) return;
 
       setState(() {
-        _bookings = bookings;
+        _bookings = _newFirst(bookings);
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -114,6 +154,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
     setState(() => _done = 'Thanks! Your rating of ${booking.chargerName} was saved.');
 
+    _showMessage();
     _load(quiet: true);
   }
 
@@ -181,7 +222,8 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       });
     }
 
-    _load();
+    _showMessage();
+    _load(quiet: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -204,6 +246,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         onRefresh: _load,
         color: c.primary,
         child: ListView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(20, 18, 20, 28 + MediaQuery.viewPaddingOf(context).bottom),
           children: [
@@ -229,7 +272,17 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 60),
                 child: Center(
-                  child: Text('No bookings yet.', style: TextStyle(color: c.muted)),
+                  child: Column(
+                    children: [
+                      Text('No bookings yet.', style: TextStyle(color: c.muted)),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: _findStation,
+                        icon: const Icon(Icons.travel_explore_outlined, size: 19),
+                        label: const Text('Find a station'),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else
@@ -237,6 +290,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                 BookingCard(
                   booking: booking,
                   busy: _cancelling == booking.id,
+                  isNew: booking.id == widget.justBooked?.id && !booking.isCancelled,
                   onCancel: booking.canCancel && _cancelling == null ? () => _cancel(booking) : null,
                   onOpenCharging: booking.isLive && booking.isMetered ? () => _openCharging(booking) : null,
                   onRate: booking.canRate ? () => _rate(booking) : null,

@@ -191,7 +191,7 @@ class BookingSummarySheet extends StatelessWidget {
                           onPressed: shortfall == null
                               ? () => Navigator.of(context).pop(true)
                               : () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(builder: (_) => const WalletPage()),
+                                    MaterialPageRoute<void>(builder: (_) => const WalletPage(returnAfterTopUp: true)),
                                   ),
                           icon: Icon(
                             shortfall == null

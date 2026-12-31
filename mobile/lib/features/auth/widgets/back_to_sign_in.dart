@@ -16,7 +16,7 @@ class BackToSignIn extends StatelessWidget {
 
     return Center(
       child: TextButton.icon(
-        onPressed: enabled ? () => Navigator.of(context).maybePop() : null,
+        onPressed: enabled ? () => Navigator.of(context).pop() : null,
         icon: const Icon(Icons.arrow_back_rounded, size: 17),
         label: const Text(
           'Back to sign in',

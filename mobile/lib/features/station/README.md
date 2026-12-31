@@ -27,7 +27,7 @@
 | 8 | لا تداخل على نفس المنصة | التطبيق لا يعرض إلا وقتاً يسع الحجز كاملاً، والـ API يرفض أي تداخل (`HasOverlapAsync`) |
 | 9 | مثال الحجز 10:00 → 11:00 | اختبار "the example" في `test/booking_test.dart` و`test/station_page_test.dart` |
 | 10 | ملخص قبل التأكيد | `BookingSummarySheet` |
-| 11 | رسالة تأكيد بعد الحجز | الـ SnackBar "Booking confirmed" داخل `_book` في `station_details_page.dart`، وفي محطة فيها Keypad تصير `BookingCodeSheet` بدلها |
+| 11 | رسالة تأكيد بعد الحجز | My bookings تفتح تلقائياً ورسالة "Booking confirmed" فوق والحجز الجديد أول واحد (`AppNavigator.afterBooking`)، وفي محطة فيها Keypad تطلع `BookingCodeSheet` قبلها |
 | 12 | رمز Keypad من 6 أرقام لكل حجز على منصة لها لمبة، يشغّل لمبتها فقط ووقت الحجز فقط | `BookingCodeSheet` و`KeypadCodeBox` في التطبيق، و`KeypadCodeService` في الـ API (انظر القسم الأخير) |
 
 ## الملفات، وترتيب قراءتها
@@ -58,13 +58,13 @@ station/
 
 | الملف | مسؤول عن | من يستخدمه |
 |---|---|---|
-| `station_details_page.dart` | طلب اليوم من الـ API، الاختيارات الأربعة، فتح الملخص، إرسال الحجز، الـ SnackBar | الخريطة `map_page.dart` |
+| `station_details_page.dart` | طلب اليوم من الـ API، الاختيارات الأربعة، فتح الملخص، إرسال الحجز، ثم الانتقال إلى My bookings | الخريطة `map_page.dart` |
 | `station_formats.dart` | الأيام والمدة (الساعة والمبلغ والتاريخ العادي في `lib/core/formats.dart`) | الصفحة وكل القطع |
 | `directions_button.dart` | يفتح Google Maps والطريق جاهز للمحطة أو البيت، للجميع حتى بدون تسجيل دخول. الرابط نفسه في `lib/core/google_maps.dart` | `StationInfoCard`، إذا المكان له إحداثيات |
 | `bay_card.dart` | النقطة الملونة (Available now / In use until 11:00 / Closed now / Out of service) وسطر "Free" | الصفحة، مرة لكل منصة |
 | `start_time_picker.dart` | أزرار أوقات البدء، صف لكل ساعة. الوقت غير الموجود يعني أنه محجوز | الصفحة |
 | `booking_summary_sheet.dart` | المحطة، المنصة، التاريخ، البداية، النهاية، المدة، والمبلغ، وزر Top up إذا الرصيد لا يكفي | الصفحة |
-| `booking_code_sheet.dart` | "Booking confirmed" مع رمز الـ Keypad ومتى يشتغل، وزرّا My bookings وDone. تبقى حتى يغلقها السائق | الصفحة، فقط إذا الحجز رجع ومعه `accessCode` |
+| `booking_code_sheet.dart` | "Booking confirmed" مع رمز الـ Keypad ومتى يشتغل، وزر Go to my bookings. تبقى حتى يغلقها السائق | الصفحة، فقط إذا الحجز رجع ومعه `accessCode` |
 
 ## من أين تأتي البيانات
 
@@ -112,8 +112,8 @@ VoltHub API: BookingService ──► BookingSchedule.cs (يحسب الفترا�
 2. `_book` ترسل `POST /api/bookings` بالمنصة ووقت البداية والنهاية.
 3. الـ API يتحقق مرة ثانية: ربع ساعة، بين 15 دقيقة و4 ساعات، داخل ساعات العمل، ليس في الماضي، لا تداخل، والرصيد يكفي.
 4. الـ API يخصم المبلغ من المحفظة ويحفظ الحجز في SQL Server، في SaveChanges واحد.
-5. التطبيق يعرض SnackBar "Booking confirmed" مع زر "My bookings"، ويعيد تحميل اليوم فيختفي الوقت المحجوز من أوقات البدء.
-   إذا الحجز رجع ومعه `accessCode` (محطة فيها Keypad) تظهر `BookingCodeSheet` بدل الـ SnackBar، لأن الرمز لازم يبقى على الشاشة.
+5. إذا الحجز رجع ومعه `accessCode` (محطة فيها Keypad) تظهر `BookingCodeSheet` أولاً، لأن الرمز لازم يبقى على الشاشة.
+6. التطبيق ينتقل إلى My bookings: رسالة "Booking confirmed" فوق، والحجز الجديد أول واحد بإطار أخضر. زر الرجوع من هناك يفتح الصفحة الرئيسية (أو الخريطة)، ولا يرجع لصفحة المحطة.
 
 ## رمز الـ Keypad (محطة Arduino Demo)
 

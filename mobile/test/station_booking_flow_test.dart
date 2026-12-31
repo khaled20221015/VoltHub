@@ -1,6 +1,6 @@
 // Booking a bay from start to finish on the real station page, with a fake
 // API in place of the network: pick a day, a bay, how long and a start time,
-// read the summary, confirm, and see "Booking confirmed".
+// read the summary, confirm, and land on My bookings with the new booking first.
 //
 // This file has to stay on its own: ApiClient is created once per test file,
 // and here it must be created inside http.runWithClient so it talks to the
@@ -15,10 +15,11 @@ import 'package:http/testing.dart';
 import 'package:volthub/core/api_client.dart';
 import 'package:volthub/core/charger.dart';
 import 'package:volthub/features/auth/widgets/status_banner.dart';
+import 'package:volthub/features/booking/my_bookings_page.dart';
+import 'package:volthub/features/booking/widgets/booking_card.dart';
 import 'package:volthub/features/station/station_details_page.dart';
 import 'package:volthub/features/station/widgets/bay_card.dart';
 import 'package:volthub/features/station/widgets/booking_code_sheet.dart';
-import 'package:volthub/features/station/widgets/pick_chip.dart';
 import 'package:volthub/theme/app_theme.dart';
 import 'package:volthub/widgets/keypad_code_box.dart';
 
@@ -115,6 +116,26 @@ class FakeApi {
       return _json(dayJson(date, bookedByMe: booked && date == '2026-09-15'));
     }
 
+    if (path == '/api/bookings/mine') {
+      // The API's own order: the new booking is not the first one.
+      return _json({
+        'success': true,
+        'data': [
+          for (final id in [5, 11])
+            {
+              'id': id,
+              'chargerName': 'Al Olaya Hub',
+              'bayId': 1,
+              'bayLabel': 'Bay 1',
+              'startAt': '2026-09-15T10:00:00',
+              'endAt': '2026-09-15T11:00:00',
+              'currency': 'JOD',
+              'status': 'Confirmed',
+            },
+        ],
+      });
+    }
+
     if (path == '/api/bookings' && request.method == 'POST') {
       if (refuseWith != null) {
         return _json({'success': false, 'message': refuseWith}, status: 409);
@@ -199,7 +220,7 @@ void main() {
 
   final api = FakeApi();
 
-  testWidgets('pick, read the summary, confirm, and see "Booking confirmed"', (tester) async {
+  testWidgets('pick, read the summary, confirm, and land on My bookings', (tester) async {
     await http.runWithClient(() async {
       ApiClient.instance.session = const Session(
         accessToken: 'test',
@@ -233,20 +254,14 @@ void main() {
       expect(sent['startAt'], startsWith('2026-09-15T10:00:00'));
       expect(sent['endAt'], startsWith('2026-09-15T11:00:00'));
 
-      // Rule 11: the confirmation.
+      // Rule 11: My bookings opens by itself, says so, and has the new booking first.
+      expect(find.byType(MyBookingsPage), findsOneWidget);
+      expect(find.byType(StationDetailsPage), findsNothing);
       expect(find.text('Booking confirmed: Bay 1, Tue 15 Sep 2026, 10:00 – 11:00'), findsOneWidget);
-      expect(find.text('My bookings'), findsOneWidget);
 
-      // The day is loaded again: the hour just booked is gone from the start
-      // times, and the hour after it can still be picked.
-      expect(find.widgetWithText(PickChip, '10:00'), findsNothing);
-      expect(find.widgetWithText(PickChip, '10:30'), findsNothing);
-      expect(tester.widget<PickChip>(find.widgetWithText(PickChip, '11:00')).onTap, isNotNull);
-      expect(find.text('Pick a start time'), findsOneWidget);
-
-      // Let the message time out so no timer is left running.
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pumpAndSettle();
+      final cards = tester.widgetList<BookingCard>(find.byType(BookingCard)).toList();
+      expect(cards.map((card) => card.booking.id), [11, 5]);
+      expect(cards.map((card) => card.isNew), [true, false]);
     }, () => MockClient(api.handle));
   });
 
@@ -288,7 +303,8 @@ void main() {
       await tapText(tester, 'Review');
       await tapText(tester, 'Confirm booking');
 
-      // The sheet with the code, instead of the SnackBar.
+      // The sheet with the code comes before My bookings.
+      expect(find.byType(MyBookingsPage), findsNothing);
       expect(find.byType(BookingCodeSheet), findsOneWidget);
       expect(find.text('Booking confirmed'), findsOneWidget);
       expect(find.textContaining('Booking confirmed:'), findsNothing);
@@ -297,17 +313,15 @@ void main() {
       expect(tester.widget<KeypadCodeBox>(find.byType(KeypadCodeBox)).code, '482913');
       expect(find.textContaining('It switches on Bay 1 only, from 10:00 to 11:00.'), findsOneWidget);
 
-      // Unlike the SnackBar, it does not go away by itself.
+      // It does not go away by itself.
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
       expect(find.byType(BookingCodeSheet), findsOneWidget);
 
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Go to my bookings'));
       await tester.pumpAndSettle();
       expect(find.byType(BookingCodeSheet), findsNothing);
-
-      // The day was loaded again behind it: 10:00 is gone from the start times.
-      expect(find.widgetWithText(PickChip, '10:00'), findsNothing);
+      expect(find.byType(MyBookingsPage), findsOneWidget);
     }, () => MockClient(api.handle));
   });
 }

@@ -24,7 +24,11 @@ import 'quick_amount_chip.dart';
 //   4. the store keeps the new wallet  and WalletPage redraws the balance
 //      and the history by itself
 class TopUpForm extends StatefulWidget {
-  const TopUpForm({super.key});
+  const TopUpForm({super.key, this.onToppedUp});
+
+  /// Runs after the money was added. Null keeps the form on screen with a
+  /// message, which is what the wallet opened from the home page does.
+  final VoidCallback? onToppedUp;
 
   @override
   State<TopUpForm> createState() => _TopUpFormState();
@@ -175,6 +179,8 @@ class _TopUpFormState extends State<TopUpForm> {
         _cvv.clear();
       }
     });
+
+    if (refused == null) widget.onToppedUp?.call();
   }
 
   void _pickQuickAmount(int amount) {

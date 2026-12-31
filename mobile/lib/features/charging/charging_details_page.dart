@@ -386,6 +386,19 @@ class _ChargingDetailsPageState extends State<ChargingDetailsPage> {
           const SizedBox(height: 14),
           RateButton(label: 'Rate this station', onPressed: () => _rate(session)),
         ],
+        const SizedBox(height: 14),
+
+        // The session is over, so there is a clear way on from the receipt.
+        SizedBox(
+          height: 50,
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('Back to my bookings'),
+          ),
+        ),
       ] else ...[
         MeterTiles(session: session),
         const SizedBox(height: 14),

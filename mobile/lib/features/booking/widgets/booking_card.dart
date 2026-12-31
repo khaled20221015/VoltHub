@@ -20,6 +20,7 @@ class BookingCard extends StatelessWidget {
     super.key,
     required this.booking,
     this.busy = false,
+    this.isNew = false,
     this.onCancel,
     this.onOpenCharging,
     this.onRate,
@@ -29,6 +30,9 @@ class BookingCard extends StatelessWidget {
 
   /// True while this booking is being cancelled.
   final bool busy;
+
+  /// Booked a moment ago: a green border and "New" beside the name.
+  final bool isNew;
 
   /// Null when the booking can no longer be cancelled: no button is shown.
   final VoidCallback? onCancel;
@@ -50,17 +54,30 @@ class BookingCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.outline),
+        border: Border.all(color: isNew ? c.success : c.outline, width: isNew ? 1.6 : 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Station name
-          Text(
-            booking.chargerName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: c.ink),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  booking.chargerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: c.ink),
+                ),
+              ),
+              if (isNew) ...[
+                const SizedBox(width: 8),
+                Text(
+                  'New',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.success),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 3),
 

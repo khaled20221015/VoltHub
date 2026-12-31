@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api_client.dart';
+import '../../navigation/app_navigator.dart';
 import '../../theme/app_colors.dart';
 import 'widgets/auth_header.dart';
 import 'widgets/auth_sheet.dart';
@@ -32,7 +33,11 @@ enum SignUpRole {
 }
 
 class SignUpPage extends StatefulWidget {
-  const SignUpPage({super.key});
+  const SignUpPage({super.key, this.returnWhenSignedIn = false});
+
+  /// Same as on LoginPage: go back to the page that asked for sign in, like a
+  /// station being booked, instead of to the home page.
+  final bool returnWhenSignedIn;
 
   @override
   State<SignUpPage> createState() => _SignUpPageState();
@@ -166,21 +171,46 @@ class _SignUpPageState extends State<SignUpPage> {
 
     if (!mounted) return;
 
-    setState(() {
-      _busy = false;
-      _formError = error;
-    });
-
-    if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${_role.label} account created for ${_userName.text.trim()}.',
-          ),
-        ),
-      );
-      Navigator.of(context).maybePop();
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _formError = error;
+      });
+      return;
     }
+
+    // The account is there: sign in with what was just typed, so nobody has
+    // to type it a second time.
+    final userName = _userName.text.trim();
+    final notSignedIn = await ApiClient.instance.login(
+      identifier: userName,
+      password: _password.text,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _busy = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          notSignedIn == null
+              ? 'Welcome to VoltHub! Your ${_role.label} account is ready.'
+              : 'Your account is ready. Sign in to continue.',
+        ),
+      ),
+    );
+
+    if (notSignedIn != null) {
+      Navigator.of(context).pop(userName);
+      return;
+    }
+
+    AppNavigator.afterSignIn(
+      context,
+      roles: ApiClient.instance.session?.user.roles ?? const <String>[],
+      returnToPage: widget.returnWhenSignedIn,
+    );
   }
 
   // Creates the account through POST /api/auth/register. Returns null on
